@@ -1,0 +1,49 @@
+# ---- Secrets & local-only config ----
+.env
+.env.*
+!.env.example
+*.local
+*.local.*
+DEVICE-INVENTORY.local.md
+pin.txt
+secrets/
+
+# ---- Signing keys & certificates (never commit) ----
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+*.pfx
+*.keystore
+*.jks
+certs/
+tools/phonecam/certs/
+
+# ---- Private camera frames / evidence (never commit) ----
+captures/
+frames/
+evidence/
+
+# ---- Downloaded tooling (not ours to redistribute) ----
+platform-tools/
+tools/platform-tools/
+tools/android-sdk/
+android-sdk/
+tools/jdk17/
+
+# ---- Node / Python / build artifacts ----
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+dist/
+build/
+.gradle/
+*.apk
+*.aab
+
+# ---- OS cruft ----
+Thumbs.db
+.DS_Store

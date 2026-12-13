@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TV Watcher</title>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#07090d;color:#e7edf3}
+  header{display:flex;align-items:center;gap:10px;padding:12px 16px;position:sticky;top:0;background:#07090dcc;backdrop-filter:blur(6px)}
+  .dot{width:10px;height:10px;border-radius:50%;background:#45506080}
+  .dot.on{background:#38d39f;animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 #38d39f88}70%{box-shadow:0 0 0 10px #38d39f00}100%{box-shadow:0 0 0 0 #38d39f00}}
+  h1{font-size:1rem;margin:0;font-weight:600}
+  main{padding:0 16px 24px}
+  .stage{position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:16/9;margin:8px 0}
+  video{width:100%;height:100%;object-fit:contain;background:#000}
+  .row{display:flex;gap:10px;margin:10px 0}
+  button{flex:1;padding:16px;border:0;border-radius:14px;font-size:1rem;font-weight:600;color:#fff;background:#2b6cff}
+  button.stop{background:#30363f}
+  button:disabled{opacity:.45}
+  .opts{display:flex;align-items:center;justify-content:space-between;background:#121821;border-radius:14px;padding:12px 14px;margin:10px 0}
+  .status{font-size:.9rem;color:#9aa6b2;line-height:1.7}
+  .status b{color:#e7edf3}
+  .warn{color:#ffcf6b}
+  label.sw{display:flex;align-items:center;gap:8px}
+  input[type=checkbox]{width:20px;height:20px}
+</style>
+</head>
+<body>
+<header><span id="dot" class="dot"></span><h1>TV Watcher</h1></header>
+<main>
+  <div class="stage"><video id="v" playsinline muted></video></div>
+  <div class="row">
+    <button id="startBtn">Start</button>
+    <button id="stopBtn" class="stop" disabled>Stop</button>
+  </div>
+  <div class="opts"><label class="sw"><input type="checkbox" id="sharp"> Sharper (reads small text)</label></div>
+  <div class="status" id="status">Tap <b>Start</b> and aim the rear camera at the TV.</div>
+</main>
+<script>
+const PCTOKEN="__TOKEN__";
+const v=document.getElementById('v');
+const startBtn=document.getElementById('startBtn');
+const stopBtn=document.getElementById('stopBtn');
+const dot=document.getElementById('dot');
+const sharpEl=document.getElementById('sharp');
+const statusEl=document.getElementById('status');
+let stream=null,timer=null,uploading=false,frameNum=0,lastOk=0,wakeLock=null,note='';
+const INTERVAL=4000;
+
+function render(extra){
+  const ago=lastOk?Math.round((Date.now()-lastOk)/1000)+'s ago':'none yet';
+  statusEl.innerHTML=(stream?'<b>Live.</b> ':'<b>Stopped.</b> ')+
+    'Last frame: <b>#'+frameNum+'</b> ('+ago+').'+
+    (note?'<br><span class="warn">'+note+'</span>':'')+
+    (extra?'<br><span class="warn">'+extra+'</span>':'');
+}
+async function keepAwake(){ try{ if('wakeLock' in navigator){ wakeLock=await navigator.wakeLock.request('screen'); } }catch(e){} }
+async function start(){
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+      render('This browser blocks the camera here (needs the secure https page). Re-open from the QR.'); return;
+    }
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+    v.srcObject=stream; await v.play();
+    startBtn.disabled=true; stopBtn.disabled=false; dot.classList.add('on');
+    note=''; keepAwake();
+    clearInterval(timer); timer=setInterval(capture,INTERVAL); capture(); render();
+  }catch(e){ render('Camera error: '+(e&&e.message||e)); }
+}
+async function capture(){
+  if(uploading||!stream||document.hidden) return;
+  const t=stream.getVideoTracks()[0];
+  if(!t||t.readyState!=='live'){ note='camera interrupted'; render(); return; }
+  const vw=v.videoWidth,vh=v.videoHeight; if(!vw) return;
+  const sharp=sharpEl.checked, maxW=sharp?1600:960, s=Math.min(1,maxW/vw);
+  const c=document.createElement('canvas'); c.width=Math.round(vw*s); c.height=Math.round(vh*s);
+  c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',sharp?0.85:0.6));
+  if(!blob) return;
+  uploading=true; const n=frameNum+1;
+  try{
+    const res=await fetch('/upload',{method:'POST',headers:{'X-Frame-Num':String(n),'X-Token':PCTOKEN,'Content-Type':'image/jpeg'},body:blob});
+    if(res.ok){ frameNum=n; lastOk=Date.now(); note=''; render(); }
+    else render('upload '+res.status);
+  }catch(e){ render('upload failed (network)'); }
+  finally{ uploading=false; }
+}
+function stop(){
+  clearInterval(timer); timer=null;
+  if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
+  if(wakeLock){ try{wakeLock.release();}catch(e){} wakeLock=null; }
+  startBtn.disabled=false; stopBtn.disabled=true; dot.classList.remove('on');
+  fetch('/stop',{method:'POST',headers:{'X-Token':PCTOKEN}}).catch(()=>{});
+  render();
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){ note='paused - page in background'; }
+  else { note=''; if(stream) keepAwake(); }
+  render();
+});
+startBtn.onclick=start; stopBtn.onclick=stop; render();
+</script>
+</body>
+</html>

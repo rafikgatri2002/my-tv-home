@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#05070a">
+<title>my-tv-home</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="bg" class="bg" aria-hidden="true"></div>
+  <div class="scrim" aria-hidden="true"></div>
+
+  <main class="home">
+    <header class="top">
+      <section class="weather" id="weather" aria-live="polite">
+        <div class="wx-now">
+          <span class="wx-glyph" id="wxGlyph"></span>
+          <span class="wx-temp" id="wxTemp">--&deg;</span>
+        </div>
+        <div class="wx-meta">
+          <span class="wx-city" id="wxCity">Tunis</span>
+          <span class="wx-range" id="wxRange"></span>
+        </div>
+      </section>
+    </header>
+
+    <section class="hero">
+      <p class="greeting" id="greeting"></p>
+      <h1 class="clock" id="clock">--:--</h1>
+      <p class="date" id="date"></p>
+    </section>
+
+    <nav class="dock" id="dock" aria-label="Apps"></nav>
+  </main>
+
+  <div class="overlay" id="bgPicker" hidden>
+    <div class="overlay-card">
+      <h2 class="overlay-title">Fonds d'&eacute;cran</h2>
+      <div class="thumbs" id="thumbs"></div>
+      <p class="overlay-hint">Gauche / Droite pour choisir &middot; OK pour appliquer &middot; Retour pour fermer</p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

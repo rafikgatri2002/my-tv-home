@@ -1,0 +1,124 @@
+/* ============================================================
+   my-tv-home — ambient TV home screen
+   PERFORMANCE-FIRST for a 2018 armv7l Android TV WebView:
+   - NO backdrop-filter / live blur (it re-rasterises the photo every frame).
+   - Animate ONLY transform + opacity (compositor-cheap). No animated blur/shadow.
+   - Flat translucent "glass" + a crisp ring, instead of GPU-blurred glass.
+   ============================================================ */
+
+@font-face { font-family:'Space Grotesk'; src:url('../assets/fonts/space-grotesk-300.woff2') format('woff2'); font-weight:300; font-display:swap; }
+@font-face { font-family:'Space Grotesk'; src:url('../assets/fonts/space-grotesk-400.woff2') format('woff2'); font-weight:400; font-display:swap; }
+@font-face { font-family:'Space Grotesk'; src:url('../assets/fonts/space-grotesk-500.woff2') format('woff2'); font-weight:500; font-display:swap; }
+@font-face { font-family:'Space Grotesk'; src:url('../assets/fonts/space-grotesk-700.woff2') format('woff2'); font-weight:700; font-display:swap; }
+
+:root{
+  --ink:#FBFCFE;
+  --ink-dim:rgba(255,255,255,.76);
+  --ink-faint:rgba(255,255,255,.54);
+  --tile:rgba(16,20,27,.50);
+  --tile-focus:rgba(32,38,48,.78);
+  --stroke:rgba(255,255,255,.14);
+  --stroke-focus:rgba(255,255,255,.3);
+  --focus:#F4C77E;
+  --radius:22px;
+  --ease:cubic-bezier(.2,.7,.2,1);
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:'Space Grotesk',system-ui,sans-serif;
+  background:#05070a;color:var(--ink);
+  overflow:hidden;-webkit-font-smoothing:antialiased;
+  user-select:none;cursor:none;
+}
+
+/* ---------- Background photography (opacity crossfade only) ---------- */
+.bg{position:fixed;inset:0;z-index:0;background:#05070a}
+.bg-layer{
+  position:absolute;inset:0;background-size:cover;background-position:center;
+  opacity:0;transition:opacity 1.2s ease;
+}
+.bg-layer.active{opacity:1}
+
+.scrim{
+  position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:
+    linear-gradient(to top, rgba(2,4,7,.80) 0%, rgba(2,4,7,.34) 24%, rgba(2,4,7,0) 48%),
+    linear-gradient(to bottom, rgba(2,4,7,.42) 0%, rgba(2,4,7,0) 20%);
+}
+
+/* ---------- Layout ---------- */
+.home{
+  position:fixed;inset:0;z-index:2;
+  display:grid;grid-template-rows:auto 1fr auto;
+  padding:clamp(28px,4.4vh,60px) clamp(40px,5vw,110px);
+}
+.top{display:flex;justify-content:flex-end;align-items:flex-start}
+.hero{align-self:end;justify-self:start;margin-bottom:clamp(22px,3.4vh,46px)}
+
+/* ---------- Weather ---------- */
+.weather{text-align:right;line-height:1}
+.wx-now{display:flex;align-items:center;justify-content:flex-end;gap:.4em}
+.wx-glyph{font-size:clamp(20px,2vw,30px)}
+.wx-temp{font-weight:300;font-size:clamp(30px,3.4vw,52px);letter-spacing:-.01em;font-feature-settings:'tnum' 1}
+.wx-meta{margin-top:.5em;display:flex;gap:.7em;justify-content:flex-end;font-size:clamp(13px,1.1vw,17px);color:var(--ink-dim);font-weight:400}
+.wx-range{color:var(--ink-faint)}
+.weather.stale{opacity:.55}
+
+/* ---------- Hero clock ---------- */
+.greeting{font-weight:400;font-size:clamp(16px,1.5vw,23px);color:var(--ink-dim);letter-spacing:.05em;margin-bottom:.35em}
+.clock{font-weight:300;font-size:clamp(84px,12vw,196px);line-height:.92;letter-spacing:-.025em;font-feature-settings:'tnum' 1;text-shadow:0 3px 18px rgba(0,0,0,.4)}
+.date{font-weight:400;font-size:clamp(19px,2vw,32px);color:var(--ink-dim);margin-top:.35em}
+
+/* ---------- Dock ---------- */
+.dock{display:flex;align-items:flex-end;gap:clamp(12px,1.3vw,22px);overflow-x:auto;scrollbar-width:none;padding:14px 4px 6px}
+.dock::-webkit-scrollbar{display:none}
+.dock-item{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:10px}
+.tile{
+  width:clamp(94px,7vw,128px);height:clamp(94px,7vw,128px);border-radius:var(--radius);
+  background:var(--tile);border:1px solid var(--stroke);
+  display:grid;place-items:center;
+  transition:transform .16s var(--ease);
+  will-change:transform;backface-visibility:hidden;
+}
+.tile .mark{font-weight:500;font-size:clamp(30px,3vw,46px);line-height:1;color:var(--tint,#fff)}
+.tile.control .mark{color:var(--ink-dim);font-weight:300;font-size:clamp(26px,2.4vw,38px)}
+.label{
+  font-size:clamp(13px,1.05vw,17px);color:var(--ink-dim);font-weight:400;
+  opacity:0;transition:opacity .16s ease;white-space:nowrap;
+  max-width:16ch;overflow:hidden;text-overflow:ellipsis}
+
+/* focus = transform (animated) + ring/fill (snap). No blurred/animated shadow. */
+.dock-item.focused .tile{
+  transform:translateY(-12px) scale(1.06);
+  background:var(--tile-focus);border-color:var(--stroke-focus);
+  box-shadow:0 0 0 2px var(--focus);
+}
+.dock-item.focused .label{opacity:1;color:var(--ink)}
+
+/* ---------- Backgrounds overlay (no blur) ---------- */
+.overlay{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(3,5,8,.72)}
+.overlay[hidden]{display:none}
+.overlay-card{width:min(80vw,980px);padding:clamp(24px,3vw,40px);background:#0c1017;border:1px solid var(--stroke);border-radius:28px}
+.overlay-title{font-weight:500;font-size:clamp(20px,2vw,28px);margin-bottom:18px}
+.overlay-hint{margin-top:18px;font-size:14px;color:var(--ink-faint);font-weight:400}
+.thumbs{display:flex;gap:16px;overflow-x:auto;scrollbar-width:none;padding:6px 2px}
+.thumbs::-webkit-scrollbar{display:none}
+.thumb{
+  flex:0 0 auto;width:clamp(150px,16vw,230px);aspect-ratio:16/9;border-radius:14px;
+  background-size:cover;background-position:center;position:relative;
+  border:2px solid transparent;transition:transform .16s var(--ease);will-change:transform}
+.thumb .thumb-name{position:absolute;left:10px;bottom:8px;right:10px;font-size:13px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.8);opacity:0;transition:opacity .16s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thumb.current::after{content:"";position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--focus)}
+.thumb.focused{transform:scale(1.05);border-color:var(--focus)}
+.thumb.focused .thumb-name{opacity:1}
+
+/* ---------- Toast ---------- */
+.toast{position:fixed;left:50%;bottom:7vh;transform:translateX(-50%);z-index:9;background:#0c1017;border:1px solid var(--stroke);padding:12px 20px;border-radius:999px;font-size:15px;color:var(--ink)}
+.toast[hidden]{display:none}
+
+@media (prefers-reduced-motion: reduce){
+  .bg-layer,.tile,.label,.thumb{transition:none}
+}
